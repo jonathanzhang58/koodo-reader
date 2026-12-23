@@ -2,7 +2,11 @@ import { useLatest } from "../../../utils/hooks/useLatest";
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import "./popupRefer.css";
-import { getIframeDoc } from "../../../utils/reader/docUtil";
+import { getChapterDoc, getIframeDoc } from "../../../utils/reader/docUtil";
+import {
+  getPopupPosition,
+  getRectInWindow,
+} from "../../../utils/reader/pageRotation";
 import {
   confirmOpenExternalUrl,
   isReadingRawPDF,
@@ -50,6 +54,7 @@ const getZhangyueFootnoteElement = (target: any): HTMLElement | null => {
 const PopupRefer = (props: PopupReferProps) => {
   const currentBook = useAppStore((s) => s.book.currentBook);
   const readerMode = useAppStore((s) => s.reader.readerMode);
+  const pageRotation = useAppStore((s) => s.reader.pageRotation);
   const handleJumpPosition = useAppStore((s) => s.handleJumpPosition);
   const { t } = useTranslation();
   const [rect, setRect] = useState<any>({});
@@ -62,6 +67,17 @@ const PopupRefer = (props: PopupReferProps) => {
   const isOpenMenuRef = useLatest(isOpenMenu);
 
   const getHtmlPosition = (menuRect: any) => {
+    if (pageRotation) {
+      const doc = getChapterDoc(currentBook, props.chapterDocIndex);
+      const windowRect = doc && getRectInWindow(menuRect, doc, pageRotation);
+      if (windowRect) {
+        return getPopupPosition(
+          windowRect,
+          { width: 290, height: 250 },
+          { width: window.innerWidth, height: window.innerHeight }
+        );
+      }
+    }
     let pageSize = props.rendition.getPageSize();
     let posY = menuRect.bottom - pageSize.scrollTop;
     let posX = menuRect.left + menuRect.width / 2;

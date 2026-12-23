@@ -12,6 +12,7 @@ import {
   handleFullScreen,
   isReadingRawPDF,
 } from "../../utils/common";
+import { rotatePage } from "../../utils/reader/pageRotation";
 import { useAppStore } from "../../store/useAppStore";
 import WindowControls from "../windowControls";
 
@@ -45,6 +46,8 @@ const ReaderTopToolbar = (props: ReaderTopToolbarProps) => {
   const currentBook = useAppStore((s) => s.book.currentBook);
   const htmlBook = useAppStore((s) => s.reader.htmlBook);
   const readerMode = useAppStore((s) => s.reader.readerMode);
+  const pageRotation = useAppStore((s) => s.reader.pageRotation);
+  const handlePageRotation = useAppStore((s) => s.handlePageRotation);
   const isSettingLocked = useAppStore((s) => s.reader.isSettingLocked);
   const isDockedRight = useAppStore((s) => s.reader.isDockedRight);
   const isNavLocked = useAppStore((s) => s.reader.isNavLocked);
@@ -424,6 +427,30 @@ const ReaderTopToolbar = (props: ReaderTopToolbarProps) => {
               </div>
             </div>
           )}
+          <div
+            className="reader-setting-icon-container"
+            aria-label={t("Rotate counterclockwise")}
+            data-tooltip-id="my-tooltip"
+            data-tooltip-content={t("Rotate counterclockwise")}
+            onClick={() => handlePageRotation(rotatePage(pageRotation, -90))}
+          >
+            <span
+              className="icon-counterclockwise reader-setting-icon"
+              style={{ fontSize: 18 }}
+            ></span>
+          </div>
+          <div
+            className="reader-setting-icon-container"
+            aria-label={t("Rotate clockwise")}
+            data-tooltip-id="my-tooltip"
+            data-tooltip-content={t("Rotate clockwise")}
+            onClick={() => handlePageRotation(rotatePage(pageRotation, 90))}
+          >
+            <span
+              className="icon-clockwise reader-setting-icon"
+              style={{ fontSize: 18 }}
+            ></span>
+          </div>
 
           {currentBook.format === "PDF" && (
             <div

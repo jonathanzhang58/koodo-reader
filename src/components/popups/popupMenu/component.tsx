@@ -4,7 +4,11 @@ import "./popupMenu.css";
 import { isFixedLayoutBook, isPaginatedBook } from "../../../utils/common";
 import PopupOption from "../popupOption";
 import ColorOption from "../../colorOption";
-import { getIframeDoc } from "../../../utils/reader/docUtil";
+import { getChapterDoc, getIframeDoc } from "../../../utils/reader/docUtil";
+import {
+  getPopupPosition,
+  getRectInWindow,
+} from "../../../utils/reader/pageRotation";
 import {
   ConfigService,
   HighlightUtil,
@@ -36,6 +40,7 @@ const PopupMenu = (props: PopupMenuProps) => {
   const isOpenMenu = useAppStore((s) => s.viewArea.isOpenMenu);
   const menuMode = useAppStore((s) => s.viewArea.menuMode);
   const readerMode = useAppStore((s) => s.reader.readerMode);
+  const pageRotation = useAppStore((s) => s.reader.pageRotation);
   const highlight = useAppStore((s) => s.reader.highlight);
   const htmlBook = useAppStore((s) => s.reader.htmlBook);
   const handleOpenMenu = useAppStore((s) => s.handleOpenMenu);
@@ -58,6 +63,18 @@ const PopupMenu = (props: PopupMenuProps) => {
   };
 
   const getHtmlPosition = (menuRect: any) => {
+    if (pageRotation) {
+      const doc = getChapterDoc(currentBook, props.chapterDocIndex);
+      const windowRect = doc && getRectInWindow(menuRect, doc, pageRotation);
+      if (windowRect) {
+        handleChangeDirection(true);
+        return getPopupPosition(
+          windowRect,
+          { width: MENU_WIDTH, height: MENU_HEIGHT },
+          { width: window.innerWidth, height: window.innerHeight }
+        );
+      }
+    }
     let pageSize = props.rendition.getPageSize(props.chapterDocIndex);
     let posY = menuRect.bottom - pageSize.scrollTop;
     let posX = menuRect.left + menuRect.width / 2;

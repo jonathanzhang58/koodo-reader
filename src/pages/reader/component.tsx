@@ -46,6 +46,7 @@ import {
 } from "../../utils/common";
 import { getOuterDoc } from "../../utils/reader/docUtil";
 import { useAppStore } from "../../store/useAppStore";
+import { getRectInWindow } from "../../utils/reader/pageRotation";
 
 const QUICK_BUTTON_EDGE_DISTANCE = 40;
 
@@ -650,7 +651,17 @@ const Reader = () => {
   useEffect(() => {
     if (!htmlBook) return;
     const attachedDocs = new WeakSet<Document>();
-    const getPageClientY = (doc: Document, clientY: number) => {
+    const getPageClientY = (
+      doc: Document,
+      clientX: number,
+      clientY: number
+    ) => {
+      const { pageRotation } = useAppStore.getState().reader;
+      if (pageRotation) {
+        const point = { left: clientX, top: clientY, width: 0, height: 0 };
+        const windowPoint = getRectInWindow(point, doc, pageRotation);
+        if (windowPoint) return windowPoint.top;
+      }
       let y = clientY;
       let win: Window | null = doc.defaultView;
       while (win && win.frameElement) {
@@ -660,16 +671,20 @@ const Reader = () => {
       return y;
     };
     const attachEdgeHandlers = (doc: Document) => {
+      let latestPointerX = 0;
       let latestPointerY: number | null = null;
       const updateQuickButtons = throttle(() => {
         if (latestPointerY === null) return;
-        if (isWithinEdgeZone(getPageClientY(doc, latestPointerY))) {
+        if (
+          isWithinEdgeZone(getPageClientY(doc, latestPointerX, latestPointerY))
+        ) {
           showQuickButtons();
         } else {
           hideQuickButtons();
         }
       }, 100);
       doc.addEventListener("mousemove", (e: MouseEvent) => {
+        latestPointerX = e.clientX;
         latestPointerY = e.clientY;
         updateQuickButtons();
       });

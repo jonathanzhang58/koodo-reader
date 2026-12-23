@@ -26,6 +26,15 @@ export const getIframeDoc = (book: Book) => {
     return [doc];
   }
 };
+// 分页格式每页一个子 iframe（id 以页码结尾），其余格式只有一个文档
+export const getChapterDoc = (book: Book, chapterDocIndex: number) => {
+  let docs = getIframeDoc(book);
+  if (!isPaginatedBook(book)) return docs[0];
+  return docs.find((doc) => {
+    let id = doc?.defaultView?.frameElement?.getAttribute("id") || "";
+    return id && parseInt(id.split("-").reverse()[0]) === chapterDocIndex;
+  });
+};
 export const getIframeWin = () => {
   let pageArea = document.getElementById("page-area");
   if (!pageArea) return null;

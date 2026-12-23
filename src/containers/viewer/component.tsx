@@ -14,8 +14,13 @@ import {
   setupOverlayTurn,
   teardownOverlayTurn,
 } from "../../utils/reader/overlayTurn";
+import {
+  getPageInsets,
+  getSidewaysPageBox,
+  isSideways,
+} from "../../utils/reader/pageRotation";
 import ImageViewer from "../../components/imageViewer";
-import { getIframeDoc } from "../../utils/reader/docUtil";
+import { getIframeDoc, getOuterDoc } from "../../utils/reader/docUtil";
 import PopupBox from "../../components/popups/popupBox";
 import Note from "../../models/Note";
 import PageWidget from "../pageWidget";
@@ -28,6 +33,7 @@ import {
   SHAPE_TYPES,
   TEXT_COLORS,
   clearComicTemp,
+  findValidMultiple,
   getAutoReaderMode,
   getDefaultOcrEngine,
   getDefaultOcrLang,
@@ -119,6 +125,10 @@ const Viewer = (props: ViewerProps) => {
   const isFitPage = useAppStore((s) => s.reader.isFitPage);
   const margin = useAppStore((s) => s.reader.margin);
   const isHideBackground = useAppStore((s) => s.reader.isHideBackground);
+  const isHideHeader = useAppStore((s) => s.reader.isHideHeader);
+  const isHideFooter = useAppStore((s) => s.reader.isHideFooter);
+  const pageRotation = useAppStore((s) => s.reader.pageRotation);
+  const handlePageRotation = useAppStore((s) => s.handlePageRotation);
   const readerBackgroundImage = useAppStore(
     (s) => s.reader.readerBackgroundImage
   );
@@ -656,6 +666,14 @@ const Viewer = (props: ViewerProps) => {
     document.title = name + " - Koodo Reader";
   };
 
+  const rerenderBook = () => {
+    if (lock) {
+      pendingRerenderRef.current = true;
+    } else {
+      handleRenderBook();
+    }
+  };
+
   const handleRest = async (rendition: any) => {
     htmlMouseEvent(
       rendition,
@@ -668,6 +686,19 @@ const Viewer = (props: ViewerProps) => {
       },
       propsRef.current.renderBookFunc
     );
+    const { pageRotation, readerMode } = useAppStore.getState().reader;
+    const outerDoc = getOuterDoc();
+    if (
+      outerDoc &&
+      isSideways(pageRotation) &&
+      readerMode !== "scroll" &&
+      isPaginatedBook(propsRef.current.currentBook)
+    ) {
+      // 横置后分栏很高，引擎会在一栏内堆叠多页并导致页码错乱，强制每栏一页
+      const style = outerDoc.createElement("style");
+      style.textContent = ".pdf-container { break-after: column; }";
+      outerDoc.head.appendChild(style);
+    }
     let chapters = rendition.getChapter();
     let chapterDocs = rendition.getChapterDoc();
     let flattenChapters = rendition.flatChapter(chapters);
@@ -914,6 +945,8 @@ const Viewer = (props: ViewerProps) => {
     handleAutoReading(
       ConfigService.getAllListConfig("autoReadingBooks").includes(bookKey)
     );
+    // 旋转只作用于本次阅读，切换或关闭书籍时恢复
+    return () => handlePageRotation(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentBook.key]);
 
@@ -959,11 +992,7 @@ const Viewer = (props: ViewerProps) => {
           )
         );
       });
-      if (lock) {
-        pendingRerenderRef.current = true;
-      } else {
-        handleRenderBook();
-      }
+      rerenderBook();
     });
     resizeHandlerRef.current = resizeHandler;
     window.addEventListener("resize", resizeHandler);
@@ -1011,6 +1040,43 @@ const Viewer = (props: ViewerProps) => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   });
+
+  const insets = getPageInsets(isHideHeader, isHideFooter, isShowPageBorder);
+  const sideways = isSideways(pageRotation);
+  const isFirstLayoutRef = useRef(true);
+  useEffect(() => {
+    if (isFirstLayoutRef.current) {
+      isFirstLayoutRef.current = false;
+      return;
+    }
+    rerenderBook();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [insets.top, insets.bottom, sideways]);
+
+  const pageStyle: React.CSSProperties = sideways
+    ? {
+        ...getSidewaysPageBox({
+          windowWidth: window.innerWidth,
+          windowHeight: window.innerHeight,
+          insets,
+          leftPanel: isNavLocked ? 300 : 0,
+          rightPanel: isSettingLocked || isDockedRight ? 300 : 0,
+          readerMode,
+          scale: parseFloat(scale),
+          isFitPage,
+          margin: parseInt(margin),
+          getValidWidth: findValidMultiple,
+        }),
+        right: "auto",
+        bottom: "auto",
+      }
+    : {
+        left: state.pageOffset,
+        width: state.pageWidth,
+        top: insets.top,
+        bottom: insets.bottom,
+      };
+  if (pageRotation) pageStyle.transform = `rotate(${pageRotation}deg)`;
 
   let isReadingAid =
     !isReadingRawPDF(currentBook) && (isParagraphMode || isSpeedReading);
@@ -1075,19 +1141,16 @@ const Viewer = (props: ViewerProps) => {
                 // marginRight: this.state.pageOffset,
                 paddingLeft: "0px",
                 paddingRight: "0px",
-                left: state.pageOffset,
-                width: state.pageWidth,
+                ...pageStyle,
               }
-            : {
-                left: state.pageOffset,
-                width: state.pageWidth,
-              }
+            : pageStyle
         }
       ></div>
       <PageWidget />
       {(isHideBackground && !readerBackgroundImage) ||
       textOrientation === "vertical" ||
       isShowPageBorder ||
+      sideways ||
       ((isParagraphMode || isReadingRuler || isSpeedReading) &&
         !isReadingRawPDF(currentBook)) ||
       isMergeWord ? null : currentBook.key ? (

@@ -1,3 +1,4 @@
+import type { PageRotation } from "../utils/reader/pageRotation";
 import { create } from "zustand";
 import BookModel from "../models/Book";
 import PluginModel from "../models/Plugin";
@@ -145,6 +146,7 @@ const initialReader = {
   htmlBook: null as unknown as HtmlBookModel,
   scale: ConfigService.getReaderConfig("scale") || "1",
   isFitPage: ConfigService.getReaderConfig("isFitPage") === "yes",
+  pageRotation: 0 as PageRotation,
   margin: ConfigService.getReaderConfig("margin") || "0",
   section: null as any,
   readerMode: "double",
@@ -274,6 +276,7 @@ export type AppActionName =
   | "handleFetchUserInfo"
   | "handleFetchViewMode"
   | "handleFitPage"
+  | "handlePageRotation"
   | "handleHideBackground"
   | "handleHideFooter"
   | "handleHideHeader"
@@ -978,6 +981,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     handleShowBorder: (isShowPageBorder: boolean) =>
       setReader({ isShowPageBorder }),
     handleFitPage: (isFitPage: boolean) => setReader({ isFitPage }),
+    handlePageRotation: (pageRotation: PageRotation) =>
+      setReader({ pageRotation }),
     handleMargin: (margin: string) => setReader({ margin }),
     handleReaderBackgroundImage: (readerBackgroundImage: string) =>
       setReader({ readerBackgroundImage }),
